@@ -66,8 +66,8 @@ function InspectorBody({
   }, [game.id]);
 
   const heroInk = lightArt ? '#0b0c10' : '#f2f3f5';
-  const heroInk2 = lightArt ? 'rgba(11, 12, 16, 0.72)' : '#9298a6';
-  const heroInk3 = lightArt ? 'rgba(11, 12, 16, 0.62)' : '#5b6170';
+  const heroInk2 = lightArt ? '#1b1d22' : '#cdd2dc';
+  const heroInk3 = lightArt ? '#2a2d34' : '#aab2c0';
   const heroShadow = lightArt
     ? '0 1px 12px rgba(255, 255, 255, 0.6)'
     : '0 2px 18px rgba(0, 0, 0, 0.9)';
@@ -110,8 +110,8 @@ function InspectorBody({
         className="pointer-events-none absolute inset-x-0 top-0 h-[230px] transition-all duration-500"
         style={{
           background: lightArt
-            ? 'linear-gradient(to bottom, rgba(255,255,255,0.05) 0%, rgba(255,255,255,0.5) 55%, rgba(10,11,14,0) 100%)'
-            : 'linear-gradient(to bottom, rgba(10,11,14,0.05) 0%, rgba(10,11,14,0.6) 55%, rgba(10,11,14,0) 100%)',
+            ? 'linear-gradient(to bottom, rgba(255,255,255,0.08) 0%, rgba(255,255,255,0.86) 52%, rgba(10,11,14,0) 100%)'
+            : 'linear-gradient(to bottom, rgba(10,11,14,0.12) 0%, rgba(10,11,14,0.86) 52%, rgba(10,11,14,0) 100%)',
         }}
       />
 
