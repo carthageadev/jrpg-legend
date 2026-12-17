@@ -12,9 +12,9 @@ import { HARDCODED_DEFAULT } from '../services/imageCache';
 type GameCoverImageProps = Omit<ImgHTMLAttributes<HTMLImageElement>, 'src'> & {
   game: Game;
   /**
-   * Fill the card frame edge to edge: the full box art stays uncropped on top
-   * of a blurred, enlarged copy of itself, so there is no empty letterbox
-   * space and every card looks equally full whatever the source aspect ratio.
+   * Fill the card frame edge to edge. The artwork uses `object-fit: cover`, so
+   * it zooms/crops instead of leaving empty bands when the source aspect ratio
+   * differs from the frame. A blurred copy sits behind it as a safety net.
    */
   backdrop?: boolean;
 };
@@ -113,7 +113,7 @@ export function GameCoverImage({
           alt={alt ?? game.title}
           data-wiki-art={loading ? 'loading' : 'ready'}
           onError={handleError}
-          className="relative z-10 h-full w-full object-contain"
+          className="relative z-10 h-full w-full object-cover"
         />
       </span>
     );

@@ -16,7 +16,7 @@ interface GridLayout {
   cols: number;
   gapX: number;
   gapY: number;
-  cardW: number;
+  frameH: number;
   cardH: number;
   stride: number;
   /** Number of complete rows visible at once. */
@@ -26,9 +26,9 @@ interface GridLayout {
 }
 
 /**
- * Choose a uniform card size so that an integer number of whole rows fills the
- * stage - never a half-cut row. Every card in the grid is identical, and the
- * grid is paged one row at a time.
+ * Pick a uniform card size so an integer number of whole rows fills the stage
+ * exactly, top to bottom, with no blank band. The frame height is derived from
+ * the available height, so rows snap cleanly one at a time.
  */
 function computeGridLayout(W: number, H: number, count: number): GridLayout | null {
   if (!W || !H || count === 0) return null;
@@ -39,19 +39,27 @@ function computeGridLayout(W: number, H: number, count: number): GridLayout | nu
   const maxCols = Math.min(8, Math.max(1, count));
   for (let cols = 2; cols <= maxCols; cols += 1) {
     const cardW = (W - gapX * (cols - 1)) / cols;
-    if (cardW < 116 || cardW > 340) continue;
-    const cardH = (cardW * 4) / 3 + CAPTION_H;
-    const stride = cardH + gapY;
+    if (cardW < 110 || cardW > 360) continue;
     const totalRows = Math.ceil(count / cols);
-    const fitRows = Math.max(1, Math.floor((H + gapY) / stride));
-    const rows = Math.min(totalRows, fitRows);
-    const usedH = rows * cardH + (rows - 1) * gapY;
-    if (usedH > H + 0.5) continue;
-    const leftover = Math.max(0, H - usedH);
-    const widthPenalty = cardW < 140 ? (140 - cardW) * 2.2 : cardW > 280 ? (cardW - 280) * 1.1 : 0;
-    const score = leftover + widthPenalty - cardW * 0.05;
-    if (!best || score < best.score) {
-      best = { cols, gapX, gapY, cardW, cardH, stride, rows, totalRows, usedH, score };
+
+    for (let rows = 1; rows <= Math.min(totalRows, 6); rows += 1) {
+      // All rows + gaps add up to exactly the stage height.
+      const cardH = (H - (rows - 1) * gapY) / rows;
+      const frameH = cardH - CAPTION_H;
+      if (frameH < 70) continue;
+      const stride = cardH + gapY;
+      const usedH = rows * cardH + (rows - 1) * gapY;
+
+      const ratio = cardW / frameH;
+      let score = -frameH * 0.05;
+      if (ratio < 0.55) score += (0.55 - ratio) * 800;
+      if (ratio > 1.15) score += (ratio - 1.15) * 300;
+      if (cardW < 140) score += (140 - cardW) * 2;
+      if (cardW > 300) score += (cardW - 300) * 1.5;
+
+      if (!best || score < best.score) {
+        best = { cols, gapX, gapY, frameH, cardH, stride, rows, totalRows, usedH, score };
+      }
     }
   }
 
@@ -60,21 +68,17 @@ function computeGridLayout(W: number, H: number, count: number): GridLayout | nu
     return layout;
   }
 
-  // Narrow fallback: one column of full-width cards.
-  const cardW = Math.max(80, W);
-  const cardH = (cardW * 4) / 3 + CAPTION_H;
-  const stride = cardH + gapY;
-  const totalRows = count;
-  const rows = 1;
+  // Narrow fallback: one column filling the stage.
+  const cardH = H;
   return {
     cols: 1,
     gapX,
     gapY,
-    cardW,
+    frameH: Math.max(70, cardH - CAPTION_H),
     cardH,
-    stride,
-    rows,
-    totalRows,
+    stride: cardH + gapY,
+    rows: 1,
+    totalRows: count,
     usedH: cardH,
   };
 }
@@ -448,16 +452,17 @@ export function LibraryStage({
           </div>
         ) : layout === 'grid' ? (
           gridLayout && (
-            <div className="flex h-full w-full items-center">
+            <div className="flex h-full w-full items-start">
               <div
                 data-library-viewport
                 className="flex-none overflow-hidden"
                 style={{
                   width: `calc(100% + ${RING_PAD * 2}px)`,
-                  height: gridLayout.usedH + RING_PAD * 2,
+                  height: gridLayout.usedH,
                   marginLeft: -RING_PAD,
                   marginRight: -RING_PAD,
-                  padding: RING_PAD,
+                  paddingLeft: RING_PAD,
+                  paddingRight: RING_PAD,
                 }}
               >
                 <div
@@ -496,10 +501,12 @@ export function LibraryStage({
                   aria-pressed={selected}
                   className="group flex w-full cursor-pointer flex-col text-left focus:outline-none"
                 >
-                  {/* Uniform 3:4 cover frame - every card is identical in size; the
-                      full box art sits on a blurred copy of itself so no space is empty. */}
+                  {/* Uniform cover frame sized to fill the stage exactly. The
+                      artwork uses object-fit: cover, so it zooms/crops to fill
+                      every frame edge to edge with no empty band. */}
                   <div
-                    className={`relative aspect-[3/4] w-full overflow-hidden rounded-xl bg-elevated transition-all duration-200 ${
+                    style={{ height: gridLayout.frameH }}
+                    className={`relative w-full overflow-hidden rounded-xl bg-elevated transition-all duration-200 ${
                       selected
                         ? 'ring-2 ring-brass ring-offset-2 ring-offset-stage shadow-[0_20px_42px_-18px_rgba(0,0,0,0.95)]'
                         : 'ring-1 ring-white/[0.07] group-hover:ring-white/[0.2] group-hover:-translate-y-0.5 group-hover:shadow-[0_18px_36px_-18px_rgba(0,0,0,0.88)]'
