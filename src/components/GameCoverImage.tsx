@@ -91,7 +91,7 @@ export function GameCoverImage({
     return (
       <span
         className={`relative block overflow-hidden ${className ?? ''}`}
-        style={{ ...style, opacity: loading ? 0 : 1 }}
+        style={{ ...style, opacity: loading ? 0 : (style?.opacity ?? 1) }}
       >
         {hasArt && (
           <>
@@ -124,7 +124,7 @@ export function GameCoverImage({
       {...imgProps}
       src={src}
       alt={alt ?? game.title}
-      style={{ ...style, opacity: loading ? 0 : 1 }}
+      style={{ ...style, opacity: loading ? 0 : (style?.opacity ?? 1) }}
       data-wiki-art={loading ? 'loading' : 'ready'}
       onError={handleError}
       className={className}

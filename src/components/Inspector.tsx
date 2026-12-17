@@ -1,6 +1,34 @@
+import { useEffect, useState, type SyntheticEvent } from 'react';
 import { CONSOLE_MAP, RARITY_DOT, RARITY_LABEL, type Game } from '../data';
 import { GameCoverImage } from './GameCoverImage';
 import { Icon } from './Icons';
+
+/** Average brightness above which dark text reads better on the cover. */
+const LIGHT_ART_THRESHOLD = 130;
+
+/** Measure a loaded cover into a 16x16 canvas to pick readable hero text. */
+function isLightArtwork(image: HTMLImageElement): boolean {
+  try {
+    const canvas = document.createElement('canvas');
+    canvas.width = 16;
+    canvas.height = 16;
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+    if (!ctx) return false;
+    ctx.drawImage(image, 0, 0, 16, 16);
+    const { data } = ctx.getImageData(0, 0, 16, 16);
+    let sum = 0;
+    let weight = 0;
+    for (let i = 0; i < data.length; i += 4) {
+      const alpha = data[i + 3] / 255;
+      sum += (0.2126 * data[i] + 0.7152 * data[i + 1] + 0.0722 * data[i + 2]) * alpha;
+      weight += alpha;
+    }
+    return weight > 0 && sum / weight > LIGHT_ART_THRESHOLD;
+  } catch {
+    // Tainted canvas or a blocked CORS response: assume dark artwork.
+    return false;
+  }
+}
 
 function InspectorBody({
   game,
@@ -18,6 +46,22 @@ function InspectorBody({
   const sys = CONSOLE_MAP[game.console];
   const sheet = Boolean(onBackMobile);
   const tierColor = RARITY_DOT[game.rarity];
+  const [lightArt, setLightArt] = useState(false);
+
+  useEffect(() => {
+    setLightArt(false);
+  }, [game.id]);
+
+  const heroInk = lightArt ? '#0b0c10' : '#f2f3f5';
+  const heroInk2 = lightArt ? 'rgba(11, 12, 16, 0.72)' : '#9298a6';
+  const heroInk3 = lightArt ? 'rgba(11, 12, 16, 0.62)' : '#5b6170';
+  const heroShadow = lightArt
+    ? '0 1px 12px rgba(255, 255, 255, 0.6)'
+    : '0 2px 18px rgba(0, 0, 0, 0.9)';
+
+  const onArtLoad = (event: SyntheticEvent<HTMLImageElement>) => {
+    setLightArt(isLightArtwork(event.currentTarget));
+  };
 
   const specs: [string, string, boolean?][] = [
     ['Platform', sys.name],
@@ -30,14 +74,22 @@ function InspectorBody({
 
   return (
     <div key={game.id} className="relative flex h-full flex-col overflow-hidden bg-rail">
-      {/* Soft top ambient color wash tied subtly to the active artwork */}
-      <div
-        aria-hidden
-        className="pointer-events-none absolute inset-x-0 top-0 h-64 opacity-20 transition-all duration-500"
-        style={{
-          background: `radial-gradient(90% 80% at 50% 0%, ${game.accent}, transparent 78%)`,
-        }}
-      />
+      {/* The cover becomes a soft backdrop that fades into the rail. There is
+          no second framed cover here: the title sits directly on the art. */}
+      <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-[300px]">
+        <GameCoverImage
+          game={game}
+          crossOrigin="anonymous"
+          onLoad={onArtLoad}
+          className="h-full w-full scale-[1.06] object-cover blur-[2px] saturate-[0.85]"
+          style={{
+            opacity: 0.85,
+            maskImage: 'linear-gradient(to bottom, #000 0%, #000 58%, transparent 100%)',
+            WebkitMaskImage: 'linear-gradient(to bottom, #000 0%, #000 58%, transparent 100%)',
+          }}
+        />
+        <div className="absolute inset-0 bg-gradient-to-b from-transparent via-rail/20 to-rail" />
+      </div>
 
       {onBackMobile && (
         <div className="relative z-10 flex h-[52px] shrink-0 items-center justify-between border-b border-hairline px-4">
@@ -61,27 +113,28 @@ function InspectorBody({
           sheet ? 'overflow-y-auto overscroll-contain' : 'overflow-hidden'
         }`}
       >
-        {/* Consistent framed cover - zero layout shift when moving between games */}
-        <div className="mx-auto w-[132px] shrink-0 overflow-hidden rounded-xl bg-elevated shadow-[0_24px_54px_-20px_rgba(0,0,0,0.95)] ring-1 ring-white/[0.12]">
-          <div className="aspect-[4/5] w-full">
-            <GameCoverImage game={game} backdrop className="h-full w-full" />
-          </div>
-        </div>
-
-        {/* Title & quiet attribution */}
-        <div className="mt-3 shrink-0 text-center">
-          <div className="tnum inline-flex items-center gap-1.5 text-[10.5px] font-medium">
-            <span className="h-1.5 w-1.5 rounded-full" style={{ background: tierColor, boxShadow: `0 0 7px ${tierColor}88` }} />
+        {/* Title over the faded artwork */}
+        <div className="relative flex h-[196px] shrink-0 flex-col justify-end pb-3 text-left">
+          <div className="tnum inline-flex items-center gap-1.5 text-[10.5px] font-medium" style={{ color: heroInk3, textShadow: heroShadow }}>
+            <span
+              className="h-1.5 w-1.5 rounded-full"
+              style={{ background: tierColor, boxShadow: `0 0 7px ${tierColor}88` }}
+            />
             <span style={{ color: tierColor }}>{RARITY_LABEL[game.rarity]}</span>
-            <span className="text-ink-3">·</span>
-            <span className="text-ink-3">{sys.short}</span>
-            <span className="text-ink-3">·</span>
-            <span className="text-ink-3">{game.year}</span>
+            <span>·</span>
+            <span>{sys.maker}</span>
+            <span>·</span>
+            <span>{sys.short}</span>
+            <span>·</span>
+            <span>{game.year}</span>
           </div>
-          <h2 className="mt-1 font-display text-[22px] font-medium leading-[1.12] tracking-[-0.015em] text-ink">
+          <h2
+            className="mt-1 font-display text-[30px] font-medium leading-[1.05] tracking-[-0.02em]"
+            style={{ color: heroInk, textShadow: heroShadow }}
+          >
             {game.title}
           </h2>
-          <p className="mt-0.5 text-[11.5px] text-ink-3">
+          <p className="mt-1 text-[11.5px]" style={{ color: heroInk2, textShadow: heroShadow }}>
             {game.dev}
           </p>
         </div>
