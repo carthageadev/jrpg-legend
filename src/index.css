@@ -1,0 +1,210 @@
+@import "tailwindcss";
+
+@theme {
+  --color-rail: #0a0b0e;
+  --color-stage: #0f1116;
+  --color-elevated: #161921;
+  --color-hairline: rgba(255, 255, 255, 0.07);
+  --color-hairline-strong: rgba(255, 255, 255, 0.14);
+  --color-ink: #f2f3f5;
+  --color-ink-2: #9298a6;
+  --color-ink-3: #5b6170;
+  --color-brass: #dfb264;
+  --color-brass-soft: #eed094;
+  --color-grail: #e07a6d;
+  --color-verified: #74c68b;
+
+  --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-display: "Fraunces", Georgia, serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  background: #0a0b0e;
+  color: #f2f3f5;
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+}
+
+/* Custom selection - calm warm brass wash */
+::selection {
+  background: rgba(223, 178, 100, 0.28);
+  color: #ffffff;
+}
+
+@layer base {
+  /* Custom keyboard focus indicator */
+  :focus {
+    outline: none;
+  }
+  :focus-visible {
+    outline: 1.5px solid rgba(223, 178, 100, 0.65);
+    outline-offset: 2px;
+  }
+}
+
+/* Custom whisper-thin scrollbars (strictly for internal panes) */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.11) transparent;
+}
+*::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+*::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.11);
+  border-radius: 999px;
+}
+*::-webkit-scrollbar-thumb:hover {
+  background: rgba(223, 178, 100, 0.48);
+}
+*::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+/* Native number alignment */
+.tnum {
+  font-variant-numeric: tabular-nums;
+}
+
+/* The library pages row-by-row; never show an OS scrollbar there. */
+.no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
+/* Subtle pane / menu transitions */
+@keyframes enter-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes enter-lift {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes enter-popover {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes enter-drawer-left {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+
+@keyframes enter-sheet-right {
+  from {
+    transform: translateX(24px);
+    opacity: 0;
+  }
+  to {
+    transform: translateX(0);
+    opacity: 1;
+  }
+}
+
+@keyframes pulse-gentle {
+  0%,
+  100% {
+    opacity: 0.45;
+  }
+  50% {
+    opacity: 0.95;
+  }
+}
+
+.anim-fade {
+  animation: enter-fade 200ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.anim-lift {
+  animation: enter-lift 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.anim-popover {
+  animation: enter-popover 160ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  transform-origin: top right;
+}
+.anim-drawer {
+  animation: enter-drawer-left 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.anim-sheet {
+  animation: enter-sheet-right 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.anim-pulse-gentle {
+  animation: pulse-gentle 2.4s ease-in-out infinite;
+}
+
+/* Optional emulator viewport display filters (only inside the active Launch screen) */
+.shader-crt {
+  background:
+    repeating-linear-gradient(
+      0deg,
+      rgba(0, 0, 0, 0.38) 0px,
+      rgba(0, 0, 0, 0.38) 1px,
+      transparent 1px,
+      transparent 3px
+    ),
+    radial-gradient(ellipse at center, transparent 58%, rgba(0, 0, 0, 0.58) 100%);
+}
+
+.shader-lcd {
+  background-image:
+    linear-gradient(rgba(0, 0, 0, 0.24) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(0, 0, 0, 0.24) 1px, transparent 1px);
+  background-size: 3px 3px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
