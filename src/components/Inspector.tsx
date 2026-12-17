@@ -6,16 +6,29 @@ import { Icon } from './Icons';
 /** Average brightness above which dark text reads better on the cover. */
 const LIGHT_ART_THRESHOLD = 130;
 
-/** Measure a loaded cover into a 16x16 canvas to pick readable hero text. */
+/** Measure the artwork band behind the hero title to pick readable text. */
 function isLightArtwork(image: HTMLImageElement): boolean {
   try {
     const canvas = document.createElement('canvas');
-    canvas.width = 16;
-    canvas.height = 16;
+    canvas.width = 24;
+    canvas.height = 24;
     const ctx = canvas.getContext('2d', { willReadFrequently: true });
     if (!ctx) return false;
-    ctx.drawImage(image, 0, 0, 16, 16);
-    const { data } = ctx.getImageData(0, 0, 16, 16);
+
+    // Match object-fit: cover so we sample the region actually on screen.
+    const nw = image.naturalWidth;
+    const nh = image.naturalHeight;
+    const fw = image.clientWidth || nw;
+    const fh = image.clientHeight || nh;
+    const scale = Math.max(fw / nw, fh / nh);
+    const sw = fw / scale;
+    const sh = fh / scale;
+    ctx.drawImage(image, (nw - sw) / 2, (nh - sh) / 2, sw, sh, 0, 0, 24, 24);
+
+    // The title sits in the middle band of the backdrop, not at its edges.
+    const top = 6;
+    const bottom = 16;
+    const { data } = ctx.getImageData(0, top, 24, bottom - top);
     let sum = 0;
     let weight = 0;
     for (let i = 0; i < data.length; i += 4) {
@@ -90,6 +103,17 @@ function InspectorBody({
         />
         <div className="absolute inset-0 bg-gradient-to-b from-transparent via-rail/20 to-rail" />
       </div>
+
+      {/* Adaptive scrim keeps the hero text readable on both light and dark art */}
+      <div
+        aria-hidden
+        className="pointer-events-none absolute inset-x-0 top-0 h-[230px] transition-all duration-500"
+        style={{
+          background: lightArt
+            ? 'linear-gradient(to bottom, rgba(255,255,255,0.05) 0%, rgba(255,255,255,0.5) 55%, rgba(10,11,14,0) 100%)'
+            : 'linear-gradient(to bottom, rgba(10,11,14,0.05) 0%, rgba(10,11,14,0.6) 55%, rgba(10,11,14,0) 100%)',
+        }}
+      />
 
       {onBackMobile && (
         <div className="relative z-10 flex h-[52px] shrink-0 items-center justify-between border-b border-hairline px-4">
