@@ -67,6 +67,7 @@ All ten games were selected from the atlas ROM index, downloaded, extracted and 
 - `Q` / `E`: shoulder buttons
 - The in-emulator toolbar at the bottom of the stage also exposes save/load, fast-forward, volume, settings and fullscreen.
 - `Esc` closes the session and frees the emulator.
+- A denied screen Wake Lock notice is treated as non-fatal, because emulation keeps running with audio and video; genuine boot errors still show the retry/download screen.
 
 ## Getting started
 

@@ -62,8 +62,15 @@ function buildEmulatorDocument(cfg: { core: string; gameUrl: string; gameName: s
   function post(message) {
     try { host.postMessage(message, '*'); } catch (error) {}
   }
+  // Chrome can deny the screen Wake Lock inside an iframe. EmulatorJS keeps
+  // running with audio and video, so that notice must not look like a failure.
+  function isBenignNotice(message) {
+    return /wake\\s*lock/i.test(String(message));
+  }
   function fail(message) {
-    post({ type: 'ejs-error', message: String(message || 'The emulator failed to load.') });
+    var text = String(message || 'The emulator failed to load.');
+    if (isBenignNotice(text)) return;
+    post({ type: 'ejs-error', message: text });
   }
 
   // Esc leaves the session (unless the browser is using it to exit fullscreen).
@@ -108,8 +115,12 @@ function buildEmulatorDocument(cfg: { core: string; gameUrl: string; gameName: s
     var el = mount.querySelector('.ejs_error_text');
     var text = el && el.textContent ? el.textContent.trim() : '';
     if (text) {
-      observer.disconnect();
-      fail(text);
+      if (isBenignNotice(text)) {
+        el.style.display = 'none';
+      } else {
+        observer.disconnect();
+        fail(text);
+      }
     }
   });
   observer.observe(mount, {
@@ -185,9 +196,11 @@ export function LaunchOverlay({
   );
 
   const getEmulator = useCallback(() => iframeRef.current?.contentWindow?.EJS_emulator, []);
+  const phaseRef = useRef<Phase>('loading');
 
   useEffect(() => {
     let watchdog: number | undefined;
+    phaseRef.current = 'loading';
     setPhase('loading');
     setError(null);
     setPaused(false);
@@ -201,13 +214,17 @@ export function LaunchOverlay({
 
       if (data.type === 'ejs-started') {
         window.clearTimeout(watchdog);
+        phaseRef.current = 'running';
         setPhase('running');
         setPaused(false);
         const frame = iframeRef.current;
         frame?.focus({ preventScroll: true });
         win.focus();
       } else if (data.type === 'ejs-error') {
+        // A denied Wake Lock is only a power-saving notice, never a boot failure.
+        if (/wake\s*lock/i.test(data.message)) return;
         window.clearTimeout(watchdog);
+        phaseRef.current = 'error';
         setError(data.message || 'The emulator failed to load.');
         setPhase('error');
       } else if (data.type === 'ejs-escape') {
@@ -217,12 +234,15 @@ export function LaunchOverlay({
     window.addEventListener('message', onMessage);
 
     if (!ejsSystem) {
+      phaseRef.current = 'error';
       setError(`No emulator core is configured for ${sys.name}.`);
       setPhase('error');
       return () => window.removeEventListener('message', onMessage);
     }
 
     watchdog = window.setTimeout(() => {
+      if (phaseRef.current === 'running') return;
+      phaseRef.current = 'error';
       setError('The emulator is taking longer than expected to load. Check your connection and try again.');
       setPhase('error');
     }, BOOT_WATCHDOG_MS);
