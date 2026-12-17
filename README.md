@@ -1,183 +1,117 @@
-# JRPGLegend - Retro Gaming Platform
+# JRPG Legends
 
-A powerful retro gaming platform built with Next.js, offering seamless emulation and game discovery. Perfect for both casual players and hardcore retro enthusiasts.
+A retro JRPG library and preservation showcase, built with **Vite + React 19 + TypeScript + Tailwind CSS 4** and deployed as a single Vercel project.
 
-## 🌟 Features
+Ten real JRPGs are hardcoded into the catalogue, and every one of them is **playable right in the browser**: EmulatorJS runs the emulator core client-side via WebAssembly, while a small Vercel Function streams each game's ROM archive with CORS headers.
 
-- 🎮 Multi-platform emulation (NES, SNES, N64, GBA)
-- 🖼️ Multi-source cover image system with automatic fallbacks
-- 🔍 Advanced search with fuzzy matching
-- 📱 Responsive design for all devices
-- 🔒 Secure authentication system
-- 🗄️ Flexible storage (local/cloud)
-- 🎯 Intelligent game categorization
-- 💾 Performance-optimized caching
+## What's inside
 
-## 🚀 Getting Started
+- **Playable catalogue** - 10 verified JRPGs across SNES, Game Boy Advance and Mega Drive:
+  Chrono Trigger, EarthBound, Final Fantasy VI, Secret of Mana, Phantasy Star IV, Shining Force II, Beyond Oasis, Final Fantasy IV Advance, Breath of Fire and Lufia: The Ruins of Lore.
+- **EmulatorJS launch overlay** - loads EmulatorJS 4.x from `https://cdn.emulatorjs.org/stable/data/`, downloads the game's 7z archive from `/api/rom?slug=<id>`, extracts it in the browser and boots the right core (`snes` → Snes9x, `gba` → mGBA 0.10, `segaMD` → Genesis Plus GX). Each session runs inside a fresh same-origin `srcdoc` iframe, so EmulatorJS's global classes never collide when you close one game and launch another, and nothing leaks into the React window.
+- **Real save states** - the three save slots call EmulatorJS `gameManager.getState()` / `loadState()`. State bytes are stored per game/slot in IndexedDB (`jrpg-legends-save-states`); slot metadata stays in `localStorage`.
+- Pause / resume, soft reset, CRT / LCD display overlays, Esc to close, and a clear error state with retry + direct `.7z` download.
+- Grid / shelf layout with search, rarity filters, sorting and keyboard navigation.
+- Inspector rail, Chronicle timeline and Preservation overview.
+- **Cover art fetched live from Wikipedia / Wikimedia** - there are no bundled, generated or AI-made image files in the project; the only pipeline carried over from the old Next.js site is the cover-art lookup, now run through the Wikipedia API directly.
 
-### Prerequisites
+## Architecture
 
-- Node.js 16+
-- npm or yarn
-- API keys for:
-  - ScreenScraper (https://www.screenscraper.fr/)
-  - TheGamesDB (https://thegamesdb.net/)
-  - Wikimedia API
-  - Cloudinary account
-  - Neon database
+```
+Browser
+  ├─ React app (Vite, bundled to a single index.html)
+  └─ LaunchOverlay ──► EmulatorJS loader.js + WASM core (cdn.emulatorjs.org)
+          │
+          └─ GET /api/rom?slug=<id> ──► Vercel Function (api/rom.ts)
+                                             │  allow-listed slug only
+                                             ▼
+                                      lolroms.com archive mirror (7z)
+```
 
-### Environment Setup
+### Serverless ROM relay (`api/rom.ts`)
 
-1. Clone the repository:
+The upstream archive mirror does **not** send CORS headers, so a browser cannot fetch a ROM from it directly. The relay solves that without opening a proxy:
+
+1. Accepts only slugs present in `src/romCatalog.ts` (`GET /api/rom?slug=chrono-trigger`). Arbitrary URLs are never fetched.
+2. Fetches the verified 7z archive from the upstream mirror and checks that the response really is a 7z archive (magic `37 7A BC AF 27 1C`). The mirror answers unknown paths with an HTML page and HTTP 200, so this check matters.
+3. Returns the archive with `Access-Control-Allow-Origin: *`, `Content-Type: application/x-7z-compressed`, `Content-Length`, `Content-Disposition`, and CDN caching (`s-maxage=86400, stale-while-revalidate=604800`). `OPTIONS` and `HEAD` are supported; `?download=1` switches to `attachment`.
+4. Archives are capped at 4.5 MB (the largest catalogue entry is ~4.15 MB) to stay under Vercel's buffered function response limit.
+
+The exact same handler runs locally: `vite.config.ts` mounts it as middleware on `/api/rom` for `bun run dev` and `bun run preview`. No environment variables are required.
+
+### ROM catalogue (`src/romCatalog.ts`)
+
+Single source of truth shared by the serverless relay and the website (`src/data.ts`). Each entry records the upstream 7z path, archive size, ROM size, ROM file name, CRC32 of the extracted ROM and the EmulatorJS system. `src/data.ts` fails fast at module load if the website catalogue and ROM catalogue ever drift apart.
+
+All ten games were selected from the atlas ROM index, downloaded, extracted and checksummed. The paths in `romCatalog.ts` are the verified live mirror paths; Genesis titles live under `SEGA/Mega Drive - Genesis` on that mirror.
+
+| Slug | Game | System | ROM CRC32 |
+| --- | --- | --- | --- |
+| `chrono-trigger` | Chrono Trigger | SNES | `2D206BF7` |
+| `earthbound` | EarthBound | SNES | `DC9BB451` |
+| `final-fantasy-vi` | Final Fantasy VI | SNES | `A27F1C7A` |
+| `secret-of-mana` | Secret of Mana | SNES | `D0176B24` |
+| `phantasy-star-iv` | Phantasy Star IV | Mega Drive | `FE236442` |
+| `shining-force-ii` | Shining Force II | Mega Drive | `4815E075` |
+| `beyond-oasis` | Beyond Oasis | Mega Drive | `C4728225` |
+| `final-fantasy-iv-advance` | Final Fantasy IV Advance | GBA | `FEEEBDE4` |
+| `breath-of-fire` | Breath of Fire | GBA | `F06422A8` |
+| `lufia-ruins-of-lore` | Lufia: The Ruins of Lore | GBA | `DE5FFCBC` |
+
+### Emulator controls (EmulatorJS defaults)
+
+- Arrow keys: D-pad
+- `Z` / `X`: confirm / cancel (RetroArch buttons 1 / 2)
+- `A` / `S`: buttons 3 / 4
+- `Enter`: Start · `V`: Select
+- `Q` / `E`: shoulder buttons
+- The in-emulator toolbar at the bottom of the stage also exposes save/load, fast-forward, volume, settings and fullscreen.
+- `Esc` closes the session and frees the emulator.
+
+## Getting started
+
 ```bash
-git clone https://github.com/AhmedBenAbdallahDev/JRPGLegend.git
-cd JRPGLegend
+bun install
+bun run dev      # Vite dev server + local /api/rom relay
+bun run build    # production build -> dist/
+bun run preview  # preview the production build (with /api/rom middleware)
+bun run typecheck
 ```
 
-2. Create a `.env` file with these required variables:
-```env
-# Database Connection (PostgreSQL, for example Neon)
-DATABASE_URL="your_neon_database_url"
-DIRECT_URL="your_neon_direct_url"
+## Cover art
 
-# Website URL
-NEXT_WEBSITE_URL=your_website_url
+Client entry point: `src/services/gameArt/index.ts`
 
-# Authentication
-AUTH_SECRET=your_auth_secret
+```ts
+import { fetchGameArt, getCachedGameArt } from './services/gameArt';
 
-# Cloudinary Configuration
-NEXT_AWS_S3_BUCKET_NAME=your_cloudinary_cloud_name
-NEXT_AWS_S3_KEY_ID=your_cloudinary_api_key
-NEXT_AWS_S3_SECRET_ACCESS_KEY=your_cloudinary_api_secret
-NEXT_AWS_S3_REGION=not_needed_for_cloudinary
-
-# Image Source
-NEXT_PUBLIC_IMAGE_SOURCE=your_cloudinary_url
-
-# ScreenScraper API (https://www.screenscraper.fr/)
-SCREENSCRAPER_DEV_ID=your_dev_id (just use your account name)
-SCREENSCRAPER_DEV_PASSWORD=your_dev_password (find it in the dev dashboard when you are approved for api access)
-SCREENSCRAPER_USER=your_username (just use your account name)
-SCREENSCRAPER_PASSWORD=your_password (your account password)
-SCREENSCRAPER_SOFTNAME=your_app_name (use any name, this is to log what app is using the api)
-
-# TheGamesDB API (https://thegamesdb.net/)
-TGDB_API_KEY=your_tgdb_api_key
-
-# Wikimedia API (not mandatory, you can query the API as a guest)
-WIKIMEDIA_CLIENT_ID=your_wikimedia_client_id
-WIKIMEDIA_AUTH_TOKEN=your_wikimedia_auth_token
+const art = await fetchGameArt({ title: 'Chrono Trigger', console: 'SNES' });
+// -> { url, source: 'wikimedia', fromCache, title? }
 ```
 
-### Installation
+- `GameCoverImage` (`src/components/GameCoverImage.tsx`) resolves every cover through the Wikipedia pipeline on mount. There is no bundled artwork and no AI-generated imagery - covers come from the Wikipedia API and are cached in `localStorage` (`cover_wikimedia:<title>:<core>`).
+- `wikimedia.ts` queries `action=query&prop=pageimages&pilicense=any` for the game's article title. Concurrent lookups (the whole grid mounting at once) are batched into **one** request; misses fall back to Wikipedia search, then to the infobox image via `action=parse`.
+- The library grid (`LibraryStage.tsx`) measures the stage and picks one uniform card size so only **complete rows** are shown - never a half-cut card, never an OS scrollbar. Each wheel gesture or touch swipe snaps exactly one row, with keyboard navigation turning the page when the selected card crosses a row edge. Covers fill their 3:4 frame edge to edge: uncropped art on a blurred copy of itself.
+- `Breath of Fire` and `Final Fantasy IV Advance` carry a `wikiTitle` hint (`Breath of Fire (video game)`, `Final Fantasy IV`) because their exact catalogue titles are a series page / redirect.
+- The Wikipedia API is called directly from the browser (`origin=*`), so it needs no keys or serverless functions.
+- Game emulation aside, the site ships no raster image assets: console line-art and the favicon are inline SVG drawn in code.
+- Catalog console ids (`SNES`, `GBA`, `GEN`, plus legacy `SAT`, `DC`, `PSX`, `NES`) are mapped to platform slugs automatically.
 
-1. Clone the repository:
+## Deploying to Vercel
+
+One repository, one Vercel project - the frontend and the serverless relay deploy together:
+
 ```bash
-git clone https://github.com/AhmedBenAbdallahDev/JRPGLegend.git
-cd JRPGLegend
+vercel          # preview deployment
+vercel --prod   # production deployment
 ```
 
-2. Install dependencies:
-```bash
-npm install
-```
+`vercel.json`:
 
-3. Initialize the database:
-```bash
-npx prisma migrate dev
-npx prisma db seed (apparently broken ignore it)
-```
+- Framework preset: `vite`
+- Install command: `npm install` · Build command: `npm run build` · Output directory: `dist`
+- `api/rom.ts` is auto-detected as a Node.js Vercel Function (`maxDuration: 30`)
+- All non-function paths rewrite to `/index.html` (SPA routing); `/api/rom` is served by the function
+- Hashed assets under `/assets/*` are cached immutably
 
-4. Start the development server:
-```bash
-npm run dev
-```
-
-Visit [http://localhost:3000](http://localhost:3000) to access the platform.
-
-### API Keys Setup
-
-1. **ScreenScraper**:
-   - Register at https://www.screenscraper.fr/
-   - Get your dev ID and password
-   - Create a user account for ssid and sspassword
-
-2. **TheGamesDB**:
-   - Register at https://thegamesdb.net/
-   - Generate an API key
-
-3. **Wikimedia**:
-   - Create an account at https://www.mediawiki.org/
-   - Generate API credentials
-
-4. **Cloudinary**:
-   - Sign up at https://cloudinary.com/
-   - Get your cloud name and API credentials
-
-5. **Neon Database**:
-   - Create an account at https://neon.tech
-   - Create a new project
-   - Get your database connection strings
-
-## 🏗️ Architecture
-
-### Core Components
-
-- **GameCard**: Game information display with dynamic cover images
-- **EnhancedGameCover**: Multi-source image handling with fallback system
-- **GameEmulator**: Core emulation engine
-- **WikiImageFetcher**: Wikimedia integration for cover images
-
-### Storage Architecture
-
-#### Local Development
-- SQLite database (kinda broken right now, please ignore)
-- Local file system for assets
-
-#### Production Deployment (ignore if just using cloudinary)
-Configure your storage with the following policy:
-
-```json
-{
-    "Version": "2012-10-17",
-    "Statement": [
-        {
-            "Effect": "Allow",
-            "Principal": "*",
-            "Action": "s3:GetObject",
-            "Resource": "arn:aws:s3:::your-bucket-name/*"
-        }
-    ]
-}
-```
-
-## 🔧 Development
-
-
-### Database Management
-
-- `npx prisma migrate dev`: Database migrations
-- `npx prisma db seed`: Seed data
-- `npx prisma studio`: Database management UI
-
-## 📝 Important Notes
-
-- Game ROMs are not included (duhhhhhh)
-- Ensure proper licensing for game content
-- Follow local emulation laws
-
-## 🤝 Contributing
-
-Contributions are not welcome. Please do not submit Pull Requests with clear descriptions.
-
-## 📄 License
-
-CNS License - see [LICENSE](LICENSE) for details.
-
-## 🙏 Acknowledgments
-
-- Next.js team
-- Prisma team
-- Project contributors
-- My mom
+If Vercel's servers are ever blocked from reaching the upstream mirror, the relay returns a clear `502`/`504` JSON error and the launch overlay offers retry + direct download; the catalogue and relay can then be re-pointed at a mirror or second storage repository without touching the UI.
